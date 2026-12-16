@@ -184,7 +184,7 @@ const THEMES = {
 const DEFAULT_THEME = 'green-black';
 
 // ── Main Component ────────────────────────────────────────────────────────────
-export default function ChatUI({ username }) {
+export default function ChatUI({ username, googleEnabled, googleMessage }) {
   const router = useRouter();
 
   const [messages, setMessages] = useState([
@@ -192,7 +192,7 @@ export default function ChatUI({ username }) {
   ]);
   const [input, setInput]           = useState('');
   const [loading, setLoading]       = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettings, setShowSettings] = useState(Boolean(googleMessage));
   const [theme, setTheme]           = useState(DEFAULT_THEME);
 
   // Load saved theme from localStorage
@@ -875,6 +875,17 @@ export default function ChatUI({ username }) {
                 <span className="settings-title">⚙️ Settings</span>
                 <button className="settings-close" onClick={() => setShowSettings(false)}>✕</button>
               </div>
+
+              {googleEnabled && (
+                <div style={{ padding: '0 1rem 1rem' }}>
+                  <div className="settings-section">Account</div>
+                  <a href="/api/auth/google?mode=link" className="logout-btn"
+                    style={{ display: 'inline-block', textDecoration: 'none' }}>
+                    Connect Google
+                  </a>
+                  {googleMessage && <p role="status" style={{ marginTop: '0.5rem' }}>{googleMessage}</p>}
+                </div>
+              )}
 
               <div className="settings-section">🎨 Theme</div>
               <div className="theme-list">

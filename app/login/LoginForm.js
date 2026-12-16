@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 
 export default function LoginForm({ googleEnabled, googleError }) {
   const router = useRouter();
@@ -197,11 +198,8 @@ export default function LoginForm({ googleEnabled, googleError }) {
 
         {googleEnabled && (
           <div style={{ marginTop: '1rem', textAlign: 'center' }}>
-            <a href="/api/auth/google" id="google-login-btn" className="auth-button" style={{
-              display: 'block', padding: '0.8rem', borderRadius: '10px', border: '1px solid #d0d5dd',
-              color: '#1f2937', background: '#fff', textDecoration: 'none', fontSize: '0.95rem', fontWeight: 600,
-            }}>
-              Continue with Google
+            <a href="/api/auth/google" id="google-login-btn" style={{ display: 'inline-flex', maxWidth: '100%' }}>
+              <Image src="/google-sign-in.png" alt="Sign in with Google" width={180} height={40} unoptimized />
             </a>
             {googleError && <p role="alert" style={{ color: '#fca5a5', fontSize: '0.85rem', marginTop: '0.7rem' }}>{googleError}</p>}
           </div>

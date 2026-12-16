@@ -1,6 +1,8 @@
 import { googleConfig } from '../../lib/google-oauth';
 import LoginForm from './LoginForm';
 
+export const metadata = { title: 'Sign in | AI Vaibhav' };
+
 const messages = new Map([
   ['existing', 'That email already has an account. Sign in with your password, then open Settings → Connect Google.'],
   ['verify_email', 'For a Google account with a non-Gmail, non-Workspace address, sign up with email first, then connect Google in Settings.'],

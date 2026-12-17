@@ -79,6 +79,22 @@ ALERT_EMAIL=your-personal-email@gmail.com
 
 ---
 
+## Optional: Sign in with Google
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a **Web application** OAuth client. Use an External audience if visitors outside your Google Workspace should sign in. In Testing, add the accounts you want to test with; switch to Production when ready for public access.
+2. Register the exact redirect URI `https://chat.vaibbhubb.in/api/auth/google/callback`. For development, create separate credentials with `http://localhost:3000/api/auth/google/callback`.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Vercel Production environment and redeploy. Never commit the secret. For local development, use the development credentials in `.env.local` and run `npm run dev` on localhost:3000.
+4. The first successful Google callback needs access to a separate `user_google_identities` table. The app creates it if permitted. If the app's database account has no CREATE permission, an administrator can run:
+
+   ```sql
+   CREATE TABLE IF NOT EXISTS user_google_identities (
+     google_sub VARBINARY(255) NOT NULL PRIMARY KEY,
+     user_id BIGINT UNSIGNED NOT NULL UNIQUE
+   );
+   ```
+
+Existing users should sign in normally, then choose **Settings → Connect Google** with the same email. Sign-in never automatically links an existing account based on email. New users can sign in directly with Gmail or Google Workspace. Users with a Google account on an external email address can first verify the address through normal email signup, then link the Google account. Chat and dashboard access remain separate. Without both OAuth variables, the Google option is hidden and password sign-in is unchanged.
+
 ## Run Locally
 
 ```bash

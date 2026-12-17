@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
+import { BrandMark } from '../components/AuthShell';
 
 function formatTime(date) {
   return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -9,6 +10,23 @@ function formatTime(date) {
 
 // ── Theme Definitions ─────────────────────────────────────────────────────────
 const THEMES = {
+  studio: {
+    name: 'Studio Black',
+    emoji: '◉',
+    preview: ['#090a09', '#c8f481'],
+    vars: {
+      '--bg': '#090a09', '--header-bg': '#0e100d', '--header-border': '#282c25',
+      '--msg-ai-bg': '#161915', '--msg-ai-border': '#353b31',
+      '--msg-user-from': '#2a4620', '--msg-user-to': '#20361a', '--msg-user-shadow': 'transparent',
+      '--input-bg': '#131612', '--input-border': '#41473c', '--input-focus': '#c8f481',
+      '--text-primary': '#f3f4ef', '--text-secondary': '#a6b0a3',
+      '--accent': '#a7d85e', '--accent-light': '#c8f481', '--accent-glow': '#94c25422',
+      '--avatar-from': '#374630', '--avatar-to': '#273621', '--status-dot': '#c8f481',
+      '--icon-btn-bg': '#151a13', '--icon-btn-border': '#394332', '--badge-color': '#c8f481',
+      '--typing-dot': '#c8f481', '--ambient-1': '#a7c8790a', '--ambient-2': '#465b3517',
+      '--scrollbar': '#505a48', '--settings-bg': '#111410',
+    },
+  },
   'green-black': {
     name: 'Green & Black',
     emoji: '🟢',
@@ -181,10 +199,24 @@ const THEMES = {
   },
 };
 
-const DEFAULT_THEME = 'green-black';
+const DEFAULT_THEME = 'studio';
+const themeEvent = 'chat-theme-change';
+const getServerTheme = () => DEFAULT_THEME;
+function getSavedTheme() {
+  const saved = localStorage.getItem('chat-theme');
+  return Object.hasOwn(THEMES, saved) ? saved : DEFAULT_THEME;
+}
+function subscribeToTheme(listener) {
+  window.addEventListener('storage', listener);
+  window.addEventListener(themeEvent, listener);
+  return () => {
+    window.removeEventListener('storage', listener);
+    window.removeEventListener(themeEvent, listener);
+  };
+}
 
 // ── Main Component ────────────────────────────────────────────────────────────
-export default function ChatUI({ username }) {
+export default function ChatUI({ username, googleEnabled, googleMessage }) {
   const router = useRouter();
 
   const [messages, setMessages] = useState([
@@ -192,18 +224,12 @@ export default function ChatUI({ username }) {
   ]);
   const [input, setInput]           = useState('');
   const [loading, setLoading]       = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [theme, setTheme]           = useState(DEFAULT_THEME);
-
-  // Load saved theme from localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem('chat-theme');
-    if (saved && THEMES[saved]) setTheme(saved);
-  }, []);
+  const [showSettings, setShowSettings] = useState(Boolean(googleMessage));
+  const theme = useSyncExternalStore(subscribeToTheme, getSavedTheme, getServerTheme);
 
   const applyTheme = (key) => {
-    setTheme(key);
     localStorage.setItem('chat-theme', key);
+    window.dispatchEvent(new Event(themeEvent));
   };
 
   const t = THEMES[theme];
@@ -239,7 +265,8 @@ export default function ChatUI({ username }) {
   // ── Scroll to bottom ───────────────────────────────────────────────
   const messagesEndRef = useRef(null);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    messagesEndRef.current?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' });
   }, [messages, loading]);
 
   // ── Speech synthesis ───────────────────────────────────────────────
@@ -359,7 +386,7 @@ export default function ChatUI({ username }) {
           height: 100vh;
           height: 100dvh;
           background: var(--bg);
-          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+          font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
           color: var(--text-primary);
           overflow: hidden;
           transition: background 0.35s ease, color 0.35s ease;
@@ -387,7 +414,7 @@ export default function ChatUI({ username }) {
         }
 
         .chat-avatar-lg {
-          width: 40px; height: 40px; border-radius: 50%;
+          width: 37px; height: 37px; border-radius: 11px;
           flex-shrink: 0;
           background: linear-gradient(135deg, var(--avatar-from) 0%, var(--avatar-to) 100%);
           display: flex; align-items: center; justify-content: center;
@@ -395,6 +422,10 @@ export default function ChatUI({ username }) {
           box-shadow: 0 0 18px var(--accent-glow);
           transition: box-shadow 0.35s, background 0.35s;
         }
+
+        .chat-avatar-lg svg { width: 100%; height: 100%; color: var(--accent-light); }
+        .chat-shell :where(button, a):focus-visible { outline: 2px solid var(--accent-light); outline-offset: 3px; }
+        .chat-shell .chat-input:focus-visible { outline: 1px solid var(--input-focus); outline-offset: 1px; }
 
         .chat-header-name {
           font-size: 0.95rem; font-weight: 700;
@@ -640,6 +671,7 @@ export default function ChatUI({ username }) {
         .theme-list { display: flex; flex-direction: column; gap: 0.55rem; }
 
         .theme-card {
+          text-align: left; font-family: inherit;
           display: flex; align-items: center; gap: 0.9rem;
           padding: 0.8rem 1rem; border-radius: 14px;
           cursor: pointer;
@@ -704,10 +736,15 @@ export default function ChatUI({ username }) {
           .chat-header-name { font-size: 0.88rem; }
           .logout-btn { font-size: 0.7rem; padding: 0.25rem 0.55rem; }
           .username-badge { display: none; }
+          .chat-header .icon-btn { width: 42px; height: 42px; }
+          .chat-header .logout-btn { min-height: 42px; }
           .chat-messages { padding: 0.75rem 0.5rem; }
           .msg-bubble { font-size: 0.845rem; padding: 0.6rem 0.8rem; }
           .chat-footer { padding: 0.55rem 0.6rem; padding-bottom: max(0.55rem, env(safe-area-inset-bottom)); }
           .settings-panel { width: 92vw; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .chat-shell *, .chat-shell *::before, .chat-shell *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
         }
       `}</style>
 
@@ -731,12 +768,12 @@ export default function ChatUI({ username }) {
         {/* ══════════════ HEADER ══════════════ */}
         <header className="chat-header">
           <div className="chat-header-left">
-            <div className="chat-avatar-lg">💬</div>
+            <div className="chat-avatar-lg"><BrandMark /></div>
             <div>
               <div className="chat-header-name">AI Vaibhav</div>
               <div className="chat-header-status">
                 <div className="status-dot" />
-                <span className="status-text">Always online</span>
+                <span className="status-text">AI chat</span>
               </div>
             </div>
           </div>
@@ -750,6 +787,8 @@ export default function ChatUI({ username }) {
               className={`icon-btn ${autoPlay ? 'active-audio' : ''}`}
               onClick={() => setAutoPlay(p => !p)}
               title={autoPlay ? 'Auto-play ON' : 'Auto-play OFF'}
+              aria-label="Auto-play voice replies"
+              aria-pressed={autoPlay}
             >
               {autoPlay ? '🔊' : '🔇'}
             </button>
@@ -760,6 +799,8 @@ export default function ChatUI({ username }) {
               className="icon-btn"
               onClick={() => setShowSettings(true)}
               title="Settings"
+              aria-label="Chat settings"
+              aria-expanded={showSettings}
             >
               ⚙️
             </button>
@@ -839,6 +880,7 @@ export default function ChatUI({ username }) {
               onClick={handleMicClick}
               disabled={transcribing || loading}
               title={recording ? 'Stop recording' : 'Record voice'}
+              aria-label={recording ? 'Stop recording' : 'Record voice'}
             >
               {recording ? '⏹' : transcribing ? '⏳' : '🎤'}
             </button>
@@ -850,6 +892,7 @@ export default function ChatUI({ username }) {
               placeholder={recording ? 'Recording…' : transcribing ? 'Transcribing…' : 'Type a message…'}
               disabled={loading || recording}
               autoComplete="off"
+              aria-label="Message AI Vaibhav"
             />
 
             <button
@@ -857,6 +900,7 @@ export default function ChatUI({ username }) {
               className={`send-btn${(!loading && input.trim() && !recording) ? ' ready' : ' disabled'}`}
               disabled={loading || !input.trim() || recording}
               title="Send"
+              aria-label="Send message"
             >
               {loading ? '⋯' : '➤'}
             </button>
@@ -873,17 +917,28 @@ export default function ChatUI({ username }) {
             <div className="settings-panel">
               <div className="settings-head">
                 <span className="settings-title">⚙️ Settings</span>
-                <button className="settings-close" onClick={() => setShowSettings(false)}>✕</button>
+                <button className="settings-close" aria-label="Close settings" onClick={() => setShowSettings(false)}>✕</button>
               </div>
+
+              {googleEnabled && (
+                <div style={{ padding: '0 1rem 1rem' }}>
+                  <div className="settings-section">Account</div>
+                  <a href="/api/auth/google?mode=link" className="logout-btn"
+                    style={{ display: 'inline-block', textDecoration: 'none' }}>
+                    Connect Google
+                  </a>
+                  {googleMessage && <p role="status" style={{ marginTop: '0.5rem' }}>{googleMessage}</p>}
+                </div>
+              )}
 
               <div className="settings-section">🎨 Theme</div>
               <div className="theme-list">
                 {Object.entries(THEMES).map(([key, td]) => (
-                  <div
+                  <button
+                    type="button"
                     key={key}
                     className={`theme-card${theme === key ? ' active' : ''}`}
                     onClick={() => applyTheme(key)}
-                    role="button"
                     aria-pressed={theme === key}
                   >
                     {/* Color swatch */}
@@ -897,7 +952,7 @@ export default function ChatUI({ username }) {
 
                     {/* Active checkmark */}
                     {theme === key && <span className="theme-check">✓</span>}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
